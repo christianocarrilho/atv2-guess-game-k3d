@@ -9,7 +9,12 @@ from urllib.request import Request, urlopen
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="http://localhost:8080")
-    base_url = parser.parse_args().url.rstrip("/")
+    parser.add_argument("--game-id", help="ID of an existing game to verify")
+    parser.add_argument("--answer", help="correct answer for --game-id")
+    args = parser.parse_args()
+    if (args.game_id is None) != (args.answer is None):
+        parser.error("--game-id and --answer must be provided together")
+    base_url = args.url.rstrip("/")
 
     with urlopen(f"{base_url}/", timeout=10) as response:
         home = response.read()
@@ -36,6 +41,19 @@ def main():
         )
         with urlopen(request, timeout=10) as response:
             return json.load(response)
+
+    if args.game_id is not None:
+        correct = post(f"/guess/{args.game_id}", {"guess": args.answer}).get(
+            "result"
+        )
+        assert correct == "Correct", (
+            f"Existing game {args.game_id!r} returned {correct!r}."
+        )
+        print(
+            "Existing Guess Game passed through the frontend "
+            f"(game_id={args.game_id})."
+        )
+        return
 
     game_id = post("/create", {"password": "kubernetes"}).get("game_id")
     assert isinstance(game_id, str) and game_id, "The game returned no valid ID."

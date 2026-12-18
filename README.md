@@ -53,7 +53,7 @@ O avaliador não precisa reconstruir imagens nem entrar no Docker Hub.
 
 | Imagem | Tag | Digest do índice multi-arquitetura |
 | --- | --- | --- |
-| `christianocarrilho/guess-game-backend` | `1.0.0` | `sha256:1b203427d4030c69237c900cf8566a51f3619c8aabb15d320e573595acec9ac1` |
+| `christianocarrilho/guess-game-backend` | `1.0.1` | `sha256:74a16db53e159af6951a2b2e8c140910cffde01abff655c9ffa9313b53ca037f` |
 | `christianocarrilho/guess-game-frontend` | `1.0.0` | `sha256:3f17f7f403f08d5af6c6353e753c1c0914dace709c9a4ca3a6c8d1229201fefb` |
 | `christianocarrilho/postgres` | `17.6` | `sha256:8185e38538b17b269c276616957339424429fdea8247449c06c860908a74175a` |
 
@@ -231,6 +231,8 @@ kubectl top pods --namespace guess-game
 kubectl get events --namespace guess-game --field-selector reason=Unhealthy
 ```
 
+Consulte os eventos logo depois da carga, pois a retenção padrão costuma ser de aproximadamente uma hora. O motivo `Unhealthy` reúne readiness e liveness; leia a mensagem e o campo do objeto envolvido para distinguir cada probe.
+
 O HPA começa com:
 
 - mínimo 2;
@@ -283,25 +285,41 @@ Durante a indisponibilidade, as readiness probes retiram os backends do Service 
 kubectl get pods,endpointslices --namespace guess-game
 ```
 
-Consulte a partida criada antes do reinício. Ela deve continuar acessível sem reinício manual do backend.
+Consulte a partida criada antes do reinício pelo mesmo port-forward:
+
+```sh
+python3 tests/smoke.py http://localhost:8080 \
+  --game-id ID_GUARDADO \
+  --answer PALAVRA_SECRETA
+```
+
+Ela deve continuar acessível sem reinício manual do backend.
 
 No ensaio local, os dois endpoints foram retirados, o NGINX registrou `502`, os dois backends foram reiniciados pelo kubelet, o PVC manteve o mesmo UID e a partida anterior respondeu `Correct` depois da recuperação.
 
 ## Atualização
 
-As imagens são definidas por tag e digest em `k8s/guess-game/values.yaml`. Para atualizar um componente, publique uma nova tag imutável, obtenha o digest do índice e atualize ambos. Exemplo para o backend:
+As imagens são definidas por tag e digest em `k8s/guess-game/values.yaml`. A versão entregue do backend é `1.0.1`. O ensaio atualizou uma instalação `1.0.0` para `1.0.1` com o comando reproduzível abaixo:
 
 ```sh
 helm upgrade guess-game k8s/guess-game \
   --namespace guess-game \
-  --set images.backend.tag=1.1.0 \
-  --set images.backend.digest=sha256:DIGEST_DA_NOVA_IMAGEM \
+  --set images.backend.tag=1.0.1 \
+  --set images.backend.digest=sha256:74a16db53e159af6951a2b2e8c140910cffde01abff655c9ffa9313b53ca037f \
   --set-file database.password=.local/db-password \
   --wait \
   --timeout 5m
 ```
 
-Não use `--reuse-values`. Depois de atualizar o frontend, reabra o port-forward. Confirme o digest executado:
+Antes do upgrade, crie uma partida e guarde o ID e a resposta. Depois, confirme a partida anterior:
+
+```sh
+python3 tests/smoke.py http://localhost:8080 \
+  --game-id ID_GUARDADO \
+  --answer PALAVRA_SECRETA
+```
+
+Para versões futuras, publique uma nova tag imutável e troque a tag e o digest juntos. Não use `--reuse-values`. Depois de atualizar o frontend, reabra o port-forward. Confirme o digest executado:
 
 ```sh
 kubectl get pods --namespace guess-game \
@@ -333,13 +351,23 @@ Use esta sequência somente quando os dados não forem mais necessários:
 
 ```sh
 helm uninstall guess-game --namespace guess-game
-kubectl get pods --namespace guess-game
+if kubectl get pod --namespace guess-game postgres-0 >/dev/null 2>&1; then
+  kubectl wait --namespace guess-game \
+    --for=delete pod/postgres-0 \
+    --timeout=180s
+fi
 kubectl delete pvc --namespace guess-game data-postgres-0
+kubectl get pvc --namespace guess-game
 kubectl delete namespace guess-game
+```
+
+O `kubectl get pvc` deve indicar que não há PVC antes de apagar a senha local. Só então execute:
+
+```sh
 rm .local/db-password
 ```
 
-Confirme que `postgres-0` terminou antes de excluir o PVC. Um PVC ainda em uso pode ficar em `Terminating`. A StorageClass `local-path` testada usa `reclaimPolicy: Delete`, portanto excluir o PVC apaga o diretório correspondente.
+A StorageClass `local-path` testada usa `reclaimPolicy: Delete`, portanto excluir o PVC apaga o diretório correspondente.
 
 Excluir o cluster k3d também destrói os dados locais:
 
@@ -385,7 +413,7 @@ O `docker-bake.hcl` fixa o commit do jogo e exige o SHA completo deste repositó
 
 ```sh
 docker login -u christianocarrilho
-BUILD_REVISION=$(git rev-parse HEAD) VERSION=1.0.0 docker buildx bake --push
+BUILD_REVISION=$(git rev-parse HEAD) VERSION=1.0.2 docker buildx bake --push
 ```
 
 A árvore deve estar limpa e o commit deve existir no GitHub antes da publicação. Tags publicadas não são sobrescritas.
@@ -413,6 +441,7 @@ Ambiente: k3d 5.9.0, k3s 1.35.5+k3s1, nó arm64.
 - PostgreSQL recuperado com PVC e partida preservados;
 - backends retirados dos endpoints e reiniciados automaticamente após o banco;
 - `helm uninstall` seguido de nova instalação preservou o mesmo UID do PVC, o marcador e uma partida anterior;
+- backend atualizado de `1.0.0` para `1.0.1`, com novo `imageID` nas duas réplicas e partida anterior preservada;
 - HPA observado em 2 → 5 → 3 → 2 réplicas;
 - chamadas distribuídas entre cinco IPs durante a carga;
 - nenhuma nova falha de liveness/readiness ou reinício durante a carga válida.
@@ -421,4 +450,4 @@ A execução final em uma OVA x86 deve confirmar versões do ambiente e execuç�
 
 ## Uso de IA
 
-O projeto foi desenvolvido por **Christiano Henrique Carrilho Lopes da Silva** com apoio de assistentes de IA no planejamento, implementação, testes e revisão. Kiro foi usado na implementação e validação, e Claude foi usado em revisões independentes dos planos e checkpoints. Todas as decisões, comandos externos e publicações foram supervisionados pelo autor.
+O projeto foi desenvolvido por **Christiano Henrique Carrilho Lopes da Silva** com apoio de assistentes de IA. Codex foi usado na elaboração do plano inicial. Kiro foi usado na implementação e validação. Claude foi usado em revisões independentes dos planos, checkpoints e diff final. Todas as decisões, comandos externos e publicações foram supervisionados pelo autor.

@@ -4,8 +4,8 @@ clusterDomain: cluster.local
 images:
   backend:
     repository: docker.io/christianocarrilho/guess-game-backend
-    tag: "1.0.0"
-    digest: sha256:1b203427d4030c69237c900cf8566a51f3619c8aabb15d320e573595acec9ac1
+    tag: "1.0.1"
+    digest: sha256:74a16db53e159af6951a2b2e8c140910cffde01abff655c9ffa9313b53ca037f
     pullPolicy: IfNotPresent
   frontend:
     repository: docker.io/christianocarrilho/guess-game-frontend
