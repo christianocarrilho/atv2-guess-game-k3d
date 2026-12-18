@@ -3,7 +3,12 @@ variable "VERSION" {
 }
 
 variable "BUILD_REVISION" {
-  default = "unknown"
+  default = ""
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", BUILD_REVISION))
+    error_message = "BUILD_REVISION must be a full git SHA."
+  }
 }
 
 group "default" {

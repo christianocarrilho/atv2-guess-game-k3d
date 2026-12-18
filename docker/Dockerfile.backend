@@ -5,7 +5,7 @@ FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0
 LABEL org.opencontainers.image.source="https://github.com/christianocarrilho/atv2-guess-game-k3d" \
       org.opencontainers.image.title="Guess Game backend" \
       org.opencontainers.image.description="Flask backend for the Guess Game Kubernetes assignment" \
-      io.github.fams.guess_game.revision="2c159435e19104f7453e2e6001373ba891487de1"
+      io.github.christianocarrilho.guess-game.upstream-revision="2c159435e19104f7453e2e6001373ba891487de1"
 
 WORKDIR /app
 

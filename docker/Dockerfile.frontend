@@ -17,7 +17,7 @@ FROM nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782
 LABEL org.opencontainers.image.source="https://github.com/christianocarrilho/atv2-guess-game-k3d" \
       org.opencontainers.image.title="Guess Game frontend" \
       org.opencontainers.image.description="React frontend served by NGINX for the Guess Game Kubernetes assignment" \
-      io.github.fams.guess_game.revision="2c159435e19104f7453e2e6001373ba891487de1"
+      io.github.christianocarrilho.guess-game.upstream-revision="2c159435e19104f7453e2e6001373ba891487de1"
 
 COPY --from=build /app/build/ /usr/share/nginx/html/
 
