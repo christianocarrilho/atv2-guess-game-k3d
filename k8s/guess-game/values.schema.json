@@ -1,13 +1,19 @@
 {
   "type": "object",
-  "required": ["images", "database", "postgres"],
+  "additionalProperties": false,
+  "required": ["namespace", "clusterDomain", "images", "database", "postgres"],
   "properties": {
+    "namespace": {
+      "type": "string",
+      "enum": ["guess-game"]
+    },
     "clusterDomain": {
       "type": "string",
       "minLength": 1
     },
     "images": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["backend", "frontend", "postgres"],
       "properties": {
         "backend": { "$ref": "#/definitions/image" },
@@ -17,7 +23,8 @@
     },
     "database": {
       "type": "object",
-      "required": ["name", "user", "password", "storageSize", "mountPath"],
+      "additionalProperties": false,
+      "required": ["name", "user", "password", "storageSize", "storageClassName", "mountPath"],
       "properties": {
         "name": {
           "type": "string",
@@ -29,7 +36,7 @@
         },
         "password": {
           "type": "string",
-          "minLength": 1
+          "pattern": "^$|^[0-9a-f]{48}$"
         },
         "storageSize": {
           "type": "string",
@@ -46,17 +53,23 @@
     },
     "postgres": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["terminationGracePeriodSeconds", "resources", "probes"],
       "properties": {
         "terminationGracePeriodSeconds": {
           "type": "integer",
           "minimum": 1
         },
-        "resources": {
-          "type": "object"
-        },
+        "resources": { "$ref": "#/definitions/resources" },
         "probes": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["startup", "readiness", "liveness"],
+          "properties": {
+            "startup": { "$ref": "#/definitions/probe" },
+            "readiness": { "$ref": "#/definitions/probe" },
+            "liveness": { "$ref": "#/definitions/probe" }
+          }
         }
       }
     }
@@ -64,6 +77,7 @@
   "definitions": {
     "image": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["repository", "tag", "digest", "pullPolicy"],
       "properties": {
         "repository": {
@@ -82,6 +96,41 @@
           "type": "string",
           "enum": ["Always", "IfNotPresent", "Never"]
         }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpu", "memory"],
+          "properties": {
+            "cpu": { "type": "string", "minLength": 1 },
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["memory"],
+          "properties": {
+            "cpu": { "type": "string", "minLength": 1 },
+            "memory": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["periodSeconds", "timeoutSeconds", "failureThreshold"],
+      "properties": {
+        "periodSeconds": { "type": "integer", "minimum": 1 },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "failureThreshold": { "type": "integer", "minimum": 1 }
       }
     }
   }

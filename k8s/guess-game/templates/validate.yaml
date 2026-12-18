@@ -1,0 +1,3 @@
+{{- if ne .Release.Namespace .Values.namespace -}}
+{{- fail (printf "this chart must be installed in namespace %q; received %q" .Values.namespace .Release.Namespace) -}}
+{{- end -}}
