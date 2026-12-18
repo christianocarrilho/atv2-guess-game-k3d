@@ -299,7 +299,19 @@ No ensaio local, os dois endpoints foram retirados, o NGINX registrou `502`, os 
 
 ## Atualização
 
-As imagens são definidas por tag e digest em `k8s/guess-game/values.yaml`. A versão entregue do backend é `1.0.1`. O ensaio atualizou uma instalação `1.0.0` para `1.0.1` com o comando reproduzível abaixo:
+As imagens são definidas por tag e digest em `k8s/guess-game/values.yaml`. A instalação nova já usa o backend `1.0.1`. Para reproduzir uma troca de versão, primeiro coloque somente o backend na versão pública `1.0.0`:
+
+```sh
+helm upgrade guess-game k8s/guess-game \
+  --namespace guess-game \
+  --set images.backend.tag=1.0.0 \
+  --set images.backend.digest=sha256:1b203427d4030c69237c900cf8566a51f3619c8aabb15d320e573595acec9ac1 \
+  --set-file database.password=.local/db-password \
+  --wait \
+  --timeout 5m
+```
+
+Crie uma partida nessa versão e guarde o ID e a resposta. Em seguida, atualize o backend para `1.0.1`:
 
 ```sh
 helm upgrade guess-game k8s/guess-game \
@@ -311,7 +323,7 @@ helm upgrade guess-game k8s/guess-game \
   --timeout 5m
 ```
 
-Antes do upgrade, crie uma partida e guarde o ID e a resposta. Depois, confirme a partida anterior:
+Confirme a partida criada antes da atualização:
 
 ```sh
 python3 tests/smoke.py http://localhost:8080 \
