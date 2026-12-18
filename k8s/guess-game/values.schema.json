@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["namespace", "clusterDomain", "images", "database", "postgres", "backend", "hpa"],
+  "required": ["namespace", "clusterDomain", "images", "database", "postgres", "backend", "frontend", "hpa"],
   "properties": {
     "namespace": {
       "type": "string",
@@ -86,6 +86,23 @@
             "periodSeconds": { "type": "integer", "minimum": 1 },
             "resources": { "$ref": "#/definitions/resources" }
           }
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "probes": { "$ref": "#/definitions/probeSet" }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replicaCount", "terminationGracePeriodSeconds", "resources", "probes"],
+      "properties": {
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 1
         },
         "resources": { "$ref": "#/definitions/resources" },
         "probes": { "$ref": "#/definitions/probeSet" }

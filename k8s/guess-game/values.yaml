@@ -87,6 +87,29 @@ backend:
       timeoutSeconds: 5
       failureThreshold: 3
 
+frontend:
+  replicaCount: 1
+  terminationGracePeriodSeconds: 10
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 2
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 1
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
 hpa:
   enabled: true
   minReplicas: 2
