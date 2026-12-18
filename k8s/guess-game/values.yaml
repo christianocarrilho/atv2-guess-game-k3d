@@ -1,0 +1,51 @@
+clusterDomain: cluster.local
+
+images:
+  backend:
+    repository: docker.io/christianocarrilho/guess-game-backend
+    tag: "1.0.0"
+    digest: sha256:1b203427d4030c69237c900cf8566a51f3619c8aabb15d320e573595acec9ac1
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: docker.io/christianocarrilho/guess-game-frontend
+    tag: "1.0.0"
+    digest: sha256:3f17f7f403f08d5af6c6353e753c1c0914dace709c9a4ca3a6c8d1229201fefb
+    pullPolicy: IfNotPresent
+  postgres:
+    repository: docker.io/christianocarrilho/postgres
+    tag: "17.6"
+    digest: sha256:8185e38538b17b269c276616957339424429fdea8247449c06c860908a74175a
+    pullPolicy: IfNotPresent
+
+database:
+  name: guess_game
+  user: guess_game
+  # Required at install and upgrade time. Use:
+  # --set-file database.password=.local/db-password
+  password: ""
+  storageSize: 1Gi
+  # Empty selects the cluster's default StorageClass.
+  storageClassName: ""
+  mountPath: /var/lib/postgresql/data
+
+postgres:
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 3
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
