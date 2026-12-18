@@ -73,6 +73,8 @@ O PostgreSQL é um espelho sem rebuild da imagem oficial `postgres:17.6`. O índ
 - OpenSSL;
 - Python 3 para os testes locais.
 
+Os comandos deste README usam shell POSIX (`sh`/`bash`). Execute-os no Linux, no macOS, no WSL2 ou no Git Bash do Windows. PowerShell e cmd não são suportados. O Git Bash já inclui o OpenSSL. No Windows, se `python3` não existir ou abrir a Microsoft Store, use `python` ou `py` nos comandos de teste.
+
 Versões usadas no desenvolvimento:
 
 | Ferramenta | Versão |
@@ -169,6 +171,8 @@ kubectl --namespace guess-game port-forward service/frontend 8080:80
 ```
 
 Abra <http://localhost:8080>.
+
+Logo depois da instalação, as chamadas `/api` podem responder `502` por alguns segundos. O NGINX consulta o DNS do backend a cada 5 segundos (`valid=5s`) e ainda não incluiu os pods que acabaram de ficar prontos. Aguarde alguns segundos e tente de novo.
 
 - `/maker`: crie uma partida e informe a palavra secreta;
 - `/breaker`: use o ID da partida e tente adivinhar a palavra.
@@ -274,6 +278,7 @@ Crie uma partida antes do teste e guarde seu ID:
 
 ```sh
 kubectl delete pod --namespace guess-game postgres-0
+until kubectl get pod --namespace guess-game postgres-0 >/dev/null 2>&1; do sleep 1; done
 kubectl wait --namespace guess-game \
   --for=condition=Ready pod/postgres-0 \
   --timeout=180s
