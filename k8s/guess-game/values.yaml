@@ -53,3 +53,43 @@ postgres:
       periodSeconds: 10
       timeoutSeconds: 3
       failureThreshold: 3
+
+backend:
+  # Used only when HPA is disabled. HPA owns replicas when enabled.
+  replicaCount: 2
+  terminationGracePeriodSeconds: 10
+  databaseWait:
+    attempts: 12
+    periodSeconds: 5
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 2
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 5
+      failureThreshold: 1
+    liveness:
+      periodSeconds: 15
+      timeoutSeconds: 5
+      failureThreshold: 3
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 60
+  scaleDownStabilizationWindowSeconds: 300

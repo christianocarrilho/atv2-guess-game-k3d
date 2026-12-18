@@ -1,0 +1,170 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    {{- include "guess-game.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  {{- if not .Values.hpa.enabled }}
+  replicas: {{ .Values.backend.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: guess-game
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: guess-game
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        checksum/backend-probe: {{ .Files.Get "files/backend_probe.py" | sha256sum }}
+        checksum/database-secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.backend.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ include "guess-game.image" .Values.images.postgres | quote }}
+          imagePullPolicy: {{ .Values.images.postgres.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGPORT
+              value: "5432"
+            - name: PGDATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: guess-game-db
+                  key: database-name
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: guess-game-db
+                  key: database-user
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: guess-game-db
+                  key: database-password
+            - name: PGCONNECT_TIMEOUT
+              value: "2"
+          command:
+            - sh
+            - -ec
+            - |
+              attempt=1
+              while [ "$attempt" -le {{ .Values.backend.databaseWait.attempts }} ]; do
+                if psql -w -v ON_ERROR_STOP=1 -Atc 'SELECT 1' >/dev/null; then
+                  echo "PostgreSQL authentication succeeded."
+                  exit 0
+                fi
+                echo "PostgreSQL is not ready or authentication failed (attempt ${attempt}/{{ .Values.backend.databaseWait.attempts }})." >&2
+                attempt=$((attempt + 1))
+                sleep {{ .Values.backend.databaseWait.periodSeconds }}
+              done
+              echo "PostgreSQL did not accept an authenticated connection." >&2
+              exit 1
+          resources:
+            {{- toYaml .Values.backend.databaseWait.resources | nindent 12 }}
+      containers:
+        - name: backend
+          image: {{ include "guess-game.image" .Values.images.backend | quote }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          ports:
+            - name: http
+              containerPort: 5000
+              protocol: TCP
+          env:
+            - name: FLASK_DB_TYPE
+              value: postgres
+            - name: FLASK_DB_HOST
+              value: postgres
+            - name: FLASK_DB_PORT
+              value: "5432"
+            - name: FLASK_DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: guess-game-db
+                  key: database-name
+            - name: FLASK_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: guess-game-db
+                  key: database-user
+            - name: FLASK_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: guess-game-db
+                  key: database-password
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.backend.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.startup.failureThreshold }}
+          readinessProbe:
+            exec:
+              command:
+                - python
+                - /probes/backend_probe.py
+                - readiness
+            periodSeconds: {{ .Values.backend.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.readiness.failureThreshold }}
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - /probes/backend_probe.py
+                - liveness
+            periodSeconds: {{ .Values.backend.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.liveness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          volumeMounts:
+            - name: backend-probe
+              mountPath: /probes/backend_probe.py
+              subPath: backend_probe.py
+              readOnly: true
+            - name: temporary-files
+              mountPath: /tmp
+      volumes:
+        - name: backend-probe
+          configMap:
+            name: backend-probe
+            defaultMode: 0444
+        - name: temporary-files
+          emptyDir: {}

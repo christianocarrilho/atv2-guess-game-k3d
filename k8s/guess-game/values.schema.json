@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["namespace", "clusterDomain", "images", "database", "postgres"],
+  "required": ["namespace", "clusterDomain", "images", "database", "postgres", "backend", "hpa"],
   "properties": {
     "namespace": {
       "type": "string",
@@ -61,16 +61,46 @@
           "minimum": 1
         },
         "resources": { "$ref": "#/definitions/resources" },
-        "probes": {
+        "probes": { "$ref": "#/definitions/probeSet" }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replicaCount", "terminationGracePeriodSeconds", "databaseWait", "resources", "probes"],
+      "properties": {
+        "replicaCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "terminationGracePeriodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "databaseWait": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["startup", "readiness", "liveness"],
+          "required": ["attempts", "periodSeconds", "resources"],
           "properties": {
-            "startup": { "$ref": "#/definitions/probe" },
-            "readiness": { "$ref": "#/definitions/probe" },
-            "liveness": { "$ref": "#/definitions/probe" }
+            "attempts": { "type": "integer", "minimum": 1 },
+            "periodSeconds": { "type": "integer", "minimum": 1 },
+            "resources": { "$ref": "#/definitions/resources" }
           }
-        }
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "probes": { "$ref": "#/definitions/probeSet" }
+      }
+    },
+    "hpa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "minReplicas", "maxReplicas", "targetCPUUtilizationPercentage", "scaleDownStabilizationWindowSeconds"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "targetCPUUtilizationPercentage": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "scaleDownStabilizationWindowSeconds": { "type": "integer", "minimum": 0, "maximum": 3600 }
       }
     }
   },
@@ -121,6 +151,16 @@
             "memory": { "type": "string", "minLength": 1 }
           }
         }
+      }
+    },
+    "probeSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startup", "readiness", "liveness"],
+      "properties": {
+        "startup": { "$ref": "#/definitions/probe" },
+        "readiness": { "$ref": "#/definitions/probe" },
+        "liveness": { "$ref": "#/definitions/probe" }
       }
     },
     "probe": {
