@@ -21,9 +21,10 @@ images:
 database:
   name: guess_game
   user: guess_game
-  # Required at install and upgrade time. Use:
-  # --set-file database.password=.local/db-password
-  password: ""
+  # Fixed password for this local academic environment, as in Unit 1.
+  # Not a production setting. Letters, digits and underscore only, because the
+  # original game builds a libpq connection string without quoting.
+  password: guess_game_local
   # These fields initialize volumeClaimTemplates and cannot be changed by a
   # Helm upgrade. Choose them before the first installation.
   storageSize: 1Gi

@@ -36,7 +36,7 @@
         },
         "password": {
           "type": "string",
-          "pattern": "^$|^[0-9a-f]{48}$"
+          "pattern": "^[A-Za-z0-9_]{8,64}$"
         },
         "storageSize": {
           "type": "string",

@@ -1,6 +1,11 @@
-"""Kubernetes readiness and liveness checks for the Guess Game backend."""
+"""Kubernetes liveness check for the Guess Game backend.
 
-import argparse
+The game opens one PostgreSQL connection when the Flask process starts and
+never reconnects. If PostgreSQL restarts later, that connection is broken while
+/health keeps answering 200. This check fails only in that case, so the kubelet
+restarts the backend container and the game opens a new connection.
+"""
+
 import os
 import sys
 from urllib.request import urlopen
@@ -45,8 +50,8 @@ def flask_is_healthy():
         return response.status == 200
 
 
-def check(mode):
-    """Run the selected Kubernetes probe mode and return an exit code."""
+def check():
+    """Return 1 only when the container needs a restart."""
     try:
         if not flask_is_healthy():
             return 1
@@ -57,21 +62,13 @@ def check(mode):
     try:
         postgres_started = postgres_start_epoch()
     except (psycopg2.Error, KeyError, OSError, ValueError):
-        # A database outage removes the pod from Service endpoints through
-        # readiness. It must not restart every backend replica at once.
-        return 0 if mode == "liveness" else 1
+        # During a database outage a restart cannot help, and failing here
+        # would restart every backend replica at once.
+        return 0
 
-    # The game keeps one connection for the process lifetime. If PostgreSQL
-    # restarted later, only a container restart can establish a new one.
+    # If PostgreSQL started after Flask, the game's only connection is broken.
     return 1 if postgres_started > flask_started else 0
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("readiness", "liveness"))
-    args = parser.parse_args()
-    return check(args.mode)
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(check())

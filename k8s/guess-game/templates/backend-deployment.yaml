@@ -133,12 +133,12 @@ spec:
             periodSeconds: {{ .Values.backend.probes.startup.periodSeconds }}
             timeoutSeconds: {{ .Values.backend.probes.startup.timeoutSeconds }}
             failureThreshold: {{ .Values.backend.probes.startup.failureThreshold }}
+          # HTTP keeps readiness cheap. Exec probes spawn a Python process inside
+          # the container, and their CPU counts toward the HPA utilization.
           readinessProbe:
-            exec:
-              command:
-                - python
-                - /probes/backend_probe.py
-                - readiness
+            httpGet:
+              path: /health
+              port: http
             periodSeconds: {{ .Values.backend.probes.readiness.periodSeconds }}
             timeoutSeconds: {{ .Values.backend.probes.readiness.timeoutSeconds }}
             failureThreshold: {{ .Values.backend.probes.readiness.failureThreshold }}
@@ -147,7 +147,6 @@ spec:
               command:
                 - python
                 - /probes/backend_probe.py
-                - liveness
             periodSeconds: {{ .Values.backend.probes.liveness.periodSeconds }}
             timeoutSeconds: {{ .Values.backend.probes.liveness.timeoutSeconds }}
             failureThreshold: {{ .Values.backend.probes.liveness.failureThreshold }}
