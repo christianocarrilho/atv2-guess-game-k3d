@@ -1,0 +1,10 @@
+.git
+.github
+.local
+.DS_Store
+*.log
+*.tar
+*.oci
+docs
+k8s
+tests

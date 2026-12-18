@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-probe
+  labels:
+    {{- include "guess-game.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+data:
+  backend_probe.py: |-
+    {{- .Files.Get "files/backend_probe.py" | nindent 4 }}

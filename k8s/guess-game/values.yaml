@@ -1,0 +1,118 @@
+namespace: guess-game
+clusterDomain: cluster.local
+
+images:
+  backend:
+    repository: docker.io/christianocarrilho/guess-game-backend
+    tag: "1.0.1"
+    digest: sha256:74a16db53e159af6951a2b2e8c140910cffde01abff655c9ffa9313b53ca037f
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: docker.io/christianocarrilho/guess-game-frontend
+    tag: "1.0.0"
+    digest: sha256:3f17f7f403f08d5af6c6353e753c1c0914dace709c9a4ca3a6c8d1229201fefb
+    pullPolicy: IfNotPresent
+  postgres:
+    repository: docker.io/christianocarrilho/postgres
+    tag: "17.6"
+    digest: sha256:8185e38538b17b269c276616957339424429fdea8247449c06c860908a74175a
+    pullPolicy: IfNotPresent
+
+database:
+  name: guess_game
+  user: guess_game
+  # Required at install and upgrade time. Use:
+  # --set-file database.password=.local/db-password
+  password: ""
+  # These fields initialize volumeClaimTemplates and cannot be changed by a
+  # Helm upgrade. Choose them before the first installation.
+  storageSize: 1Gi
+  # Empty selects the cluster's default StorageClass. This field is immutable
+  # after the StatefulSet and its PVC have been created.
+  storageClassName: ""
+  mountPath: /var/lib/postgresql/data
+
+postgres:
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 3
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 2
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+
+backend:
+  # Used only when HPA is disabled. HPA owns replicas when enabled.
+  replicaCount: 2
+  terminationGracePeriodSeconds: 10
+  databaseWait:
+    attempts: 12
+    periodSeconds: 5
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 2
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 5
+      failureThreshold: 1
+    liveness:
+      periodSeconds: 15
+      timeoutSeconds: 5
+      failureThreshold: 3
+
+frontend:
+  replicaCount: 1
+  terminationGracePeriodSeconds: 10
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 2
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 1
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 60
+  scaleDownStabilizationWindowSeconds: 300

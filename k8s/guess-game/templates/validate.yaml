@@ -1,0 +1,6 @@
+{{- if ne .Release.Namespace .Values.namespace -}}
+{{- fail (printf "this chart must be installed in namespace %q; received %q" .Values.namespace .Release.Namespace) -}}
+{{- end -}}
+{{- if and .Values.hpa.enabled (gt (.Values.hpa.minReplicas | int) (.Values.hpa.maxReplicas | int)) -}}
+{{- fail "hpa.minReplicas must be less than or equal to hpa.maxReplicas" -}}
+{{- end -}}
