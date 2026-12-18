@@ -412,6 +412,7 @@ Ambiente: k3d 5.9.0, k3s 1.35.5+k3s1, nó arm64.
 - frontend recuperado após exclusão do pod e novo port-forward;
 - PostgreSQL recuperado com PVC e partida preservados;
 - backends retirados dos endpoints e reiniciados automaticamente após o banco;
+- `helm uninstall` seguido de nova instalação preservou o mesmo UID do PVC, o marcador e uma partida anterior;
 - HPA observado em 2 → 5 → 3 → 2 réplicas;
 - chamadas distribuídas entre cinco IPs durante a carga;
 - nenhuma nova falha de liveness/readiness ou reinício durante a carga válida.
