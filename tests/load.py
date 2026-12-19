@@ -15,10 +15,22 @@ def main():
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--duration", type=int, default=90)
     parser.add_argument("--timeout", type=float, default=5)
+    # The game's Flask development server closes every connection. Each
+    # request therefore leaves one socket in TIME_WAIT for about 60 seconds in
+    # the NGINX pod, and an unbounded rate exhausts its local ports. The
+    # default rate scales the HPA without reaching that limit.
+    parser.add_argument(
+        "--rate", type=float, default=400, help="total requests per second"
+    )
     args = parser.parse_args()
 
-    if args.concurrency < 1 or args.duration < 1 or args.timeout <= 0:
-        parser.error("concurrency, duration and timeout must be positive")
+    if (
+        args.concurrency < 1
+        or args.duration < 1
+        or args.timeout <= 0
+        or args.rate <= 0
+    ):
+        parser.error("concurrency, duration, timeout and rate must be positive")
 
     parsed = urlsplit(args.url)
     if parsed.scheme != "http" or not parsed.hostname:
@@ -31,12 +43,23 @@ def main():
     lock = threading.Lock()
     totals = {"success": 0, "error": 0}
 
-    def worker():
+    interval = args.concurrency / args.rate
+
+    def worker(index):
         success = 0
         error = 0
         connection = None
+        next_send = time.monotonic() + index * interval / args.concurrency
         try:
-            while time.monotonic() < deadline:
+            while True:
+                now = time.monotonic()
+                if now < next_send:
+                    time.sleep(next_send - now)
+                    now = time.monotonic()
+                if now >= deadline:
+                    break
+                # Keep the pace without sending a burst after a slow response.
+                next_send = max(next_send + interval, now)
                 if connection is None:
                     connection = http.client.HTTPConnection(
                         parsed.hostname, port, timeout=args.timeout
@@ -53,7 +76,6 @@ def main():
                     error += 1
                     connection.close()
                     connection = None
-                    time.sleep(0.05)
         finally:
             if connection is not None:
                 connection.close()
@@ -63,14 +85,16 @@ def main():
 
     print(
         f"Starting load: url={endpoint} duration={args.duration}s "
-        f"concurrency={args.concurrency}",
+        f"concurrency={args.concurrency} target_rate={args.rate:g} req/s",
         flush=True,
     )
     started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=args.concurrency
     ) as executor:
-        futures = [executor.submit(worker) for _ in range(args.concurrency)]
+        futures = [
+            executor.submit(worker, index) for index in range(args.concurrency)
+        ]
         for future in concurrent.futures.as_completed(futures):
             future.result()
 
@@ -82,7 +106,7 @@ def main():
         f"success={totals['success']} errors={totals['error']} "
         f"rate={rate:.1f} req/s"
     )
-    return 0 if totals["success"] > 0 else 1
+    return 0 if totals["success"] > 0 and not totals["error"] else 1
 
 
 if __name__ == "__main__":
