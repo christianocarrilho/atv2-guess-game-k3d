@@ -17,7 +17,7 @@ URL = "http://127.0.0.1:8080"
 
 
 def run(*cmd, timeout=45, capture=False):
-    result = sp.run(cmd, cwd=ROOT, check=True, timeout=timeout, text=True,
+    result = sp.run(cmd, cwd=ROOT, check=True, timeout=timeout, encoding="utf-8", errors="replace",
                     stdout=sp.PIPE if capture else None,
                     stderr=sp.PIPE if capture else None)
     return result.stdout
@@ -83,7 +83,8 @@ def state(k):
 
 def install(k, context):
     with socket.socket() as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if sys.platform != "win32":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(("127.0.0.1", 8080))
     wait("Aguardando a API Kubernetes...", lambda: run(
         *k, "get", "--raw=/readyz", capture=True).strip() == "ok")
@@ -94,7 +95,7 @@ def install(k, context):
         context, "--namespace", NAME, "--create-namespace", "--wait", "--timeout",
         "5m", timeout=340)
     run(*k, "get", "pods,pvc")
-    with TemporaryFile(mode="w+t") as log:
+    with TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as log:
         tunnel = sp.Popen([*k, "port-forward", "--address=127.0.0.1",
                            "service/frontend", "8080:80"], stdout=log, stderr=log)
         try:
@@ -137,7 +138,7 @@ def test_hpa(k):
     if peak <= 2:
         raise RuntimeError("O HPA não aumentou o número de réplicas prontas.")
     wait("Aguardando retorno a duas réplicas...", baseline, seconds=420, interval=10)
-    print(f"HPA verificado: 2 → {peak} → 2 réplicas prontas.")
+    print(f"HPA verificado: 2 -> {peak} -> 2 réplicas prontas.")
 
 
 def main():
