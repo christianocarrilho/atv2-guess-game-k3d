@@ -67,16 +67,17 @@ def cluster(context):
 def state(k):
     hpa = json.loads(run(*k, "get", "hpa", "backend", "-o", "json", capture=True))
     dep = json.loads(run(*k, "get", "deployment", "backend", "-o", "json", capture=True))
-    status = hpa.get("status", {})
+    # O HPA pode devolver listas nulas antes da primeira coleta.
+    status = hpa.get("status") or {}
     cpu = next((m["resource"]["current"].get("averageUtilization")
-                for m in status.get("currentMetrics", [])
+                for m in (status.get("currentMetrics") or [])
                 if m.get("resource", {}).get("name") == "cpu"), None)
     ready = dep.get("status", {}).get("readyReplicas", 0)
     target = dep["spec"]["replicas"]
     print(f"CPU {cpu if cpu is not None else '?'}% / 60% | "
           f"réplicas prontas {ready} | desejadas {target}", flush=True)
     active = any(c["type"] == "ScalingActive" and c["status"] == "True"
-                 for c in status.get("conditions", []))
+                 for c in (status.get("conditions") or []))
     if active and cpu is not None and ready >= 2:
         return ready, target
 
