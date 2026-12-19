@@ -67,16 +67,24 @@ def cluster(context):
 def state(k):
     hpa = json.loads(run(*k, "get", "hpa", "backend", "-o", "json", capture=True))
     dep = json.loads(run(*k, "get", "deployment", "backend", "-o", "json", capture=True))
-    status = hpa.get("status", {})
-    cpu = next((m["resource"]["current"].get("averageUtilization")
-                for m in status.get("currentMetrics", [])
-                if m.get("resource", {}).get("name") == "cpu"), None)
+    # O HPA pode devolver listas nulas antes da primeira coleta.
+    status = hpa.get("status") or {}
+    current = next((m["resource"].get("current") or {}
+                    for m in (status.get("currentMetrics") or [])
+                    if m.get("resource", {}).get("name") == "cpu"), {})
+    cpu = current.get("averageUtilization")
+    usage = current.get("averageValue")
     ready = dep.get("status", {}).get("readyReplicas", 0)
     target = dep["spec"]["replicas"]
-    print(f"CPU {cpu if cpu is not None else '?'}% / 60% | "
-          f"réplicas prontas {ready} | desejadas {target}", flush=True)
+    # A porcentagem do HPA é relativa à CPU solicitada pelo pod, não à da máquina.
+    if cpu is None:
+        cpu_text = "CPU aguardando primeira coleta"
+    else:
+        cpu_text = f"CPU {cpu}% do solicitado" + (f" ({usage})" if usage else "")
+    print(f"{cpu_text} | alvo 60% | réplicas prontas {ready} | desejadas {target}",
+          flush=True)
     active = any(c["type"] == "ScalingActive" and c["status"] == "True"
-                 for c in status.get("conditions", []))
+                 for c in (status.get("conditions") or []))
     if active and cpu is not None and ready >= 2:
         return ready, target
 
