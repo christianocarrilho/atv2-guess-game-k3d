@@ -106,7 +106,7 @@ def main():
         f"success={totals['success']} errors={totals['error']} "
         f"rate={rate:.1f} req/s"
     )
-    return 0 if totals["success"] > 0 else 1
+    return 0 if totals["success"] > 0 and not totals["error"] else 1
 
 
 if __name__ == "__main__":

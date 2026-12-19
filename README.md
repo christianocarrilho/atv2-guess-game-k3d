@@ -12,85 +12,64 @@ O código do jogo não foi alterado. As imagens usam o commit [`2c159435e19104f7
 | k3d 5 | <https://k3d.io/> |
 | kubectl | <https://kubernetes.io/docs/tasks/tools/> |
 | Helm 3 ou 4 | <https://helm.sh/docs/intro/install/> |
-| Python 3, só para os testes | Pacote `python3` da distribuição ou <https://www.python.org/downloads/> |
+| Python 3.9 ou superior, sem pacotes extras | Pacote `python3` da distribuição ou <https://www.python.org/downloads/> |
 
-- Os comandos usam shell POSIX (`sh`/`bash`). Execute-os no Linux, no macOS, no WSL2 ou no Git Bash do Windows. PowerShell e cmd não são suportados. No Windows, se `python3` não existir, use `python` ou `py`.
+- Os comandos usam shell POSIX (`sh`/`bash`). Execute-os no Linux, no macOS, no WSL2 ou no Git Bash do Windows. PowerShell e cmd não são suportados. Execute todos os comandos no mesmo ambiente, com acesso ao Docker.
 - Use um kubectl no máximo uma versão *minor* distante do servidor. Com o k3s 1.35 do k3d 5.9, use kubectl de 1.34 a 1.36.
 - No Fedora e em outras distribuições que trazem Podman, instale o Docker Engine oficial. O pacote `podman-docker` cria um comando `docker` que na verdade é o Podman, e o suporte do k3d a ele é experimental.
 - A porta 8080 do computador deve estar livre.
 
 ## Executar
 
-### 1. Obter o projeto
+Com o Docker em execução, clone o repositório e inicie o jogo. Se você já tem esta versão do projeto, execute apenas a última linha na raiz do repositório.
 
 ```sh
 git clone https://github.com/christianocarrilho/atv2-guess-game-k3d.git
 cd atv2-guess-game-k3d
+python3 executar.py
 ```
 
-### 2. Criar o cluster k3d
+**Na OVA com um cluster k3d existente**, consulte `kubectl config get-contexts` e use `python3 executar.py iniciar --contexto k3d-curso` no lugar da última linha, substituindo `k3d-curso` pelo contexto correto. Use o mesmo argumento `--contexto` no teste de HPA. O cluster deve ter a StorageClass padrão e o Metrics Server do k3s.
+
+Aguarde **Jogo disponível** e mantenha o terminal aberto. A primeira instalação depende do download das imagens. Abra [http://127.0.0.1:8080](http://127.0.0.1:8080) no computador ou VM onde executou o comando.
+
+1. Em **Maker**, envie uma palavra e copie o ID da partida.
+2. Em **Breaker**, use o ID e tente outra palavra. Em seguida, informe a palavra correta e confira a resposta `Correct`.
+
+O instalador cria ou reutiliza o cluster local `guess-game`, aguarda a API e os nós, instala ou atualiza a aplicação via Helm e abre o port-forward local. Antes de anunciar sucesso, verifica a API pelo NGINX, cria uma partida de teste, erra e acerta a palavra e aguarda duas réplicas prontas e métricas de CPU válidas no HPA. Cada execução cria uma partida de teste.
+
+**Ctrl+C** encerra o acesso local. O cluster e os dados permanecem. Para reabrir, repita o comando de início. Se a porta 8080 estiver ocupada, encerre o port-forward anterior. Em caso de falha, confira o diagnóstico e os eventos com `kubectl --context k3d-guess-game -n guess-game get events --sort-by=.metadata.creationTimestamp`. Na OVA, ajuste o contexto.
+
+## Demonstrar a escala automática
+
+Com o jogo disponível, abra um segundo terminal na raiz do projeto e execute:
+
+```sh
+python3 executar.py hpa
+```
+
+O teste valida uma partida e gera carga por 90 segundos em `/api/health` pelo frontend, com alvo de 400 requisições por segundo. O HPA usa 60% da CPU solicitada (50m por backend) e controla de 2 a 5 réplicas. O terminal mostra utilização, réplicas prontas e desejadas. Após a carga, a janela de estabilização de 60 segundos evita a redução imediata. O tempo total varia com a máquina e a coleta de métricas.
+
+O teste exige zero erros HTTP ou de conexão, mais de duas réplicas prontas sob carga e retorno a duas. O pico depende da máquina. Para repetir apenas o teste funcional, use `python3 tests/smoke.py http://127.0.0.1:8080`.
+
+## Comandos manuais de referência
+
+O instalador automatiza as etapas abaixo e acrescenta esperas e verificações. Para inspecionar a instalação local em outro terminal:
+
+```sh
+kubectl --context k3d-guess-game -n guess-game get pods,services,pvc,hpa
+kubectl --context k3d-guess-game -n guess-game logs deployment/frontend --tail=20
+```
+
+Para instalar manualmente em um ambiente limpo, sem executar o instalador:
 
 ```sh
 k3d cluster create guess-game --wait
 kubectl config use-context k3d-guess-game
-kubectl get nodes
+kubectl wait --for=condition=Ready nodes --all --timeout=180s
+helm upgrade --install guess-game k8s/guess-game --namespace guess-game --create-namespace --wait --timeout 5m
+kubectl -n guess-game port-forward service/frontend 8080:80
 ```
-
-### 3. Instalar a aplicação
-
-```sh
-helm upgrade --install guess-game k8s/guess-game \
-  --namespace guess-game --create-namespace \
-  --wait --timeout 5m
-kubectl get pods --namespace guess-game
-```
-
-A instalação leva cerca de 1 a 2 minutos, porque as imagens são baixadas na primeira vez. Ao final, os quatro pods ficam `Running`: `postgres-0`, dois `backend` e um `frontend`. Um dos backends pode mostrar 1 reinício, o que é esperado, como explicado em [Comportamentos conhecidos](#comportamentos-conhecidos).
-
-### 4. Acessar o jogo
-
-Em um terminal dedicado, que deve ficar aberto:
-
-```sh
-kubectl --namespace guess-game port-forward service/frontend 8080:80
-```
-
-Abra **<http://localhost:8080>**.
-
-1. Em **Maker**, informe uma palavra secreta e envie. Guarde o ID do jogo exibido.
-2. Em **Breaker**, informe o ID e tente adivinhar. O jogo responde quantas letras estão na posição certa, ou `Correct` quando você acerta.
-
-### 5. Teste automático (opcional)
-
-Com o port-forward aberto, em outro terminal:
-
-```sh
-python3 tests/smoke.py http://localhost:8080
-```
-
-O teste verifica a página React, as rotas `/maker` e `/breaker`, o `/api/health` pelo NGINX e o fluxo de criar uma partida, errar e acertar. A saída esperada termina com `Guess Game smoke test passed through the frontend`.
-
-## Escala automática (HPA)
-
-O HPA mantém o backend entre 2 e 5 réplicas, com alvo de 60% da CPU solicitada (`requests.cpu: 50m`). As métricas vêm do Metrics Server, que já vem instalado no k3s. Logo depois da instalação, a coluna `TARGETS` pode mostrar `<unknown>` por até 2 minutos, até a primeira coleta.
-
-Em um terminal, acompanhe:
-
-```sh
-kubectl get hpa,pods --namespace guess-game --watch
-```
-
-Com o port-forward aberto, gere carga em outro terminal:
-
-```sh
-python3 tests/load.py http://localhost:8080 --rate 400 --duration 90
-```
-
-O script envia 400 requisições por segundo, durante 90 segundos, para `/api/health` através do NGINX. A saída esperada termina com `errors=0`.
-
-O que esperar: em menos de 1 minuto, o HPA aumenta as réplicas. No ensaio de referência, foi de 2 para 5. Em computadores mais rápidos ou mais lentos, o número pode variar entre 3 e 5. Depois do fim da carga, o HPA espera a janela de estabilização de 300 segundos e volta a 2 réplicas, em cerca de 5 a 6 minutos.
-
-A vazão é limitada de propósito. O servidor de desenvolvimento do Flask, usado pelo jogo original, fecha a conexão após cada resposta. Cada conexão fechada ocupa uma porta local do pod do NGINX por cerca de 60 segundos. Sem limite de vazão, alguns milhares de requisições por segundo esgotam essas portas, e o NGINX passa a responder com erro. A vazão de 400 req/s escala o HPA com folga e fica bem abaixo desse limite.
 
 ## Componentes
 
@@ -140,6 +119,8 @@ navegador ── kubectl port-forward ──► Service frontend (ClusterIP :80)
 
 ## Atualizar uma versão
 
+Para os comandos manuais de manutenção, confirme o contexto com `kubectl config current-context` e selecione o cluster do jogo antes de prosseguir.
+
 Cada imagem é definida por tag e digest em `k8s/guess-game/values.yaml`. Para trocar a versão de um componente, altere os dois valores e aplique com `helm upgrade`. O Kubernetes substitui os pods aos poucos (rolling update), e os dados do PVC são mantidos.
 
 Exemplo com as duas versões publicadas do backend. Volte para a `1.0.0`:
@@ -172,13 +153,13 @@ Partidas criadas antes da troca continuam disponíveis. No PostgreSQL, troque ap
 
 ## Remover
 
-Remover a aplicação mantendo os dados (o Namespace e o PVC permanecem):
+Encerre o instalador com Ctrl+C. Para remover a aplicação local mantendo o namespace e o PVC, execute:
 
 ```sh
-helm uninstall guess-game --namespace guess-game
+helm uninstall guess-game --kube-context k3d-guess-game --namespace guess-game
 ```
 
-Remover tudo, inclusive os dados:
+Para excluir o cluster local dedicado e todos os seus dados, execute o comando abaixo. Não exclua o cluster compartilhado da OVA.
 
 ```sh
 k3d cluster delete guess-game
@@ -186,7 +167,7 @@ k3d cluster delete guess-game
 
 ## Comportamentos conhecidos
 
-Os três comportamentos abaixo vêm do código original do jogo, que não foi alterado.
+Durante a inicialização e a recuperação, alguns estados são temporários.
 
 - **Um reinício na primeira instalação.** Com o banco vazio, as duas réplicas executam ao mesmo tempo o `CREATE TABLE IF NOT EXISTS` do jogo, e uma delas pode terminar com `duplicate key value violates unique constraint`. O Kubernetes a reinicia, e ela sobe normalmente.
 - **`502` nos primeiros segundos.** Logo depois da instalação, as chamadas `/api` podem responder `502` por alguns segundos, até a próxima consulta de DNS do NGINX incluir os backends. Aguarde alguns segundos e tente de novo.
@@ -217,10 +198,10 @@ Use sempre uma tag nova. Tags publicadas não são sobrescritas.
 
 | Ambiente | Resultado |
 | --- | --- |
-| macOS, Apple Silicon (nó arm64), Docker 29.10.2, k3d 5.9.0, k3s 1.35.5+k3s1, kubectl 1.36.1, Helm 4.3.3 | Instalação, jogo pelo navegador, smoke test, HPA de 2 para 5 e de volta a 2 com 0 erros na carga, e recuperação após o reinício do PostgreSQL com os dados preservados |
+| macOS, Apple Silicon (nó arm64), Docker 29.10.2, k3d 5.9.0, k3s 1.35.5+k3s1, kubectl 1.36.1, Helm 4.3.3 | Instalação limpa, partida pelo frontend via HTTP, HPA de 2 para 5 e de volta a 2, 35.992 requisições em 90 s sem erros, mesma partida recuperada após recriar o pod do PostgreSQL |
 
 O chart também foi validado (lint e renderização) com o Helm 3.17.3.
 
 ## Uso de IA
 
-O projeto foi desenvolvido por **Christiano Henrique Carrilho Lopes da Silva** com apoio de assistentes de IA. Codex foi usado na elaboração do plano inicial. Kiro foi usado na implementação e validação. Claude foi usado em revisões, correções e validações. Todas as decisões, comandos externos e publicações foram supervisionados pelo autor.
+O projeto foi desenvolvido por **Christiano Henrique Carrilho Lopes da Silva** com apoio de assistentes de IA. Codex foi usado no planejamento, na automação da instalação e na validação. Kiro foi usado na implementação e validação. Claude foi usado em revisões, correções e validações. Todas as decisões, comandos externos e publicações foram supervisionados pelo autor.
