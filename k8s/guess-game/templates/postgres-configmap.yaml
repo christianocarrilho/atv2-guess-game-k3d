@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  labels:
+    {{- include "guess-game.commonLabels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres
+data:
+  # Same statement the original game runs at startup. Creating the table before
+  # PostgreSQL accepts connections prevents two Flask replicas from racing on it.
+  # The image runs this file only when the data volume is empty.
+  create-game-table.sql: |-
+    CREATE TABLE IF NOT EXISTS game (
+        game_id TEXT PRIMARY KEY,
+        password TEXT,
+        attempts INTEGER
+    );

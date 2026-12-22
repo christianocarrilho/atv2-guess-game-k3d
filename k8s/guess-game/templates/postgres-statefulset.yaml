@@ -87,6 +87,14 @@ spec:
           volumeMounts:
             - name: data
               mountPath: {{ .Values.database.mountPath | quote }}
+            - name: postgres-init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: postgres-init
+          configMap:
+            name: postgres-init
+            defaultMode: 0444
   volumeClaimTemplates:
     - metadata:
         name: data
