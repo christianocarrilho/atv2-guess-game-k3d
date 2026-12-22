@@ -17,7 +17,13 @@ O [chart Helm](k8s/guess-game/) instala o [jogo original do professor](https://g
 - [k3d 5](https://k3d.io/), [kubectl](https://kubernetes.io/docs/tasks/tools/), [Helm 3 ou 4](https://helm.sh/docs/intro/install/) e Python 3.9 ou superior.
 - Porta 8080 livre.
 
-Testado em macOS arm64 com Docker 29.10.2, k3d 5.9.0 (k3s 1.35.5), kubectl 1.36.1, Helm 4.3.3 e Python 3.14.7. As imagens também estão publicadas para amd64. O projeto não foi testado na OVA do curso.
+Testado em macOS arm64 com Docker 29.10.2, k3d 5.9.0 (k3s 1.35.5), kubectl 1.36.1, Helm 4.3.3 e Python 3.14.7. As imagens também estão publicadas para amd64.
+
+Também testado na VM do curso (Ubuntu 24.04 amd64, executada no QEMU) com Docker 29.4.0, k3d 5.8.3 (k3s 1.31.5), kubectl 1.34.5, Helm 3.22.2 e Python 3.12.3. A VM não traz o Helm, e o `kubectl` do cache falhou no teste. Instale o Helm pelo link acima e o `kubectl` com:
+
+```sh
+KUBECTL_VERSION=v1.34.5 bash ~/curso/cursodocker/vm/scripts/install-kubectl-net.sh
+```
 
 No Windows, prefira o terminal Linux do WSL2 com acesso ao Docker. Execute tudo no mesmo ambiente.
 
